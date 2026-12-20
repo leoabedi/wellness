@@ -1,12 +1,12 @@
 // Offline shell: network-first for the app's own files (so updates arrive), cache as the offline fallback. Cross-origin requests
 // (Open Food Facts, Anthropic) always go to the network and are never cached here.
-const VERSION = 'wellness-v2';
+const VERSION = 'wellness-v3';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'fonts/archivo-latin.woff2', 'fonts/archivo-latin-ext.woff2',
   'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
   'js/app.js', 'js/util.js', 'js/icons.js', 'js/store.js', 'js/exercises.js', 'js/training.js', 'js/nutrition.js',
-  'js/ui.js', 'js/charts.js', 'js/food-api.js', 'js/scan.js', 'js/photo.js', 'js/food-flow.js', 'js/routines.js',
+  'js/ui.js', 'js/charts.js', 'js/food-api.js', 'js/foods-db.js', 'js/scan.js', 'js/photo.js', 'js/food-flow.js', 'js/routines.js',
   'js/views/today.js', 'js/views/train.js', 'js/views/food.js', 'js/views/progress.js', 'js/views/more.js', 'js/views/onboarding.js',
   'vendor/zxing.js', 'vendor/anthropic.js',
 ];

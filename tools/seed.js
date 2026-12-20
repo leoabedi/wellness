@@ -90,5 +90,12 @@
   document.head.appendChild(st);
   document.addEventListener("DOMContentLoaded", function () {
     sels.forEach(function (sel) { var el = find(sel); if (el) el.click(); });
+    var typed = new URLSearchParams(location.search).get('type');
+    if (typed) {
+      var inp = document.querySelector('.sheet input[type=search]');
+      if (inp) { inp.value = typed; inp.dispatchEvent(new Event('input', { bubbles: true })); }
+      var wait = new Image(); wait.src = '/__delay.gif?ms=' + (new URLSearchParams(location.search).get('wait') || 4000);
+      wait.style.display = 'none'; document.body.appendChild(wait);
+    }
   });
 })();

@@ -4,6 +4,7 @@ import { openSheet, seg, stepper, toast, emptyState } from './ui.js';
 import { get, mutate, getApiKey, setApiKey, requestPersist } from './store.js';
 import { MEALS, mealForNow, amountNutrition } from './nutrition.js';
 import { searchFoods, foodByBarcode } from './food-api.js';
+import { searchBuiltIn } from './foods-db.js';
 import { startScan } from './scan.js';
 import { prepareImage, analyzePhoto, PhotoError, MODELS } from './photo.js';
 
@@ -66,25 +67,38 @@ export function openAddFood({ day = dayKey(), meal = mealForNow() } = {}) {
       h('div', { class: 'group' }, h('button', { class: 'row row-add', type: 'button', onClick: () => openCustomFood({ onSaved: (f) => pick(f) }) }, icon('plus', 'sm'), 'Create a food')),
       s.foods.custom.length ? h('div', { class: 'group' }, s.foods.custom.map((f) => foodRow(f, pick))) : null);
   }
+  const section = (title, items) => items.length ? [h('div', { class: 'group-h' }, h('h2', { text: title })), h('div', { class: 'group' }, items.map((f) => foodRow(f, pick)))] : [];
+  // Your own and built-in foods answer instantly (and offline); packaged foods load underneath.
+  function quickResults() {
+    const ql = q.toLowerCase();
+    const local = [...get().foods.custom, ...get().foods.favorites, ...get().foods.recents]
+      .filter((f, i, a) => a.findIndex((x) => x.id === f.id) === i && f.name.toLowerCase().includes(ql));
+    const builtIn = searchBuiltIn(q).filter((f) => !local.some((l) => l.id === f.id));
+    return { local, builtIn, nodes: [...section('Your foods', local), ...section('Common foods', builtIn)] };
+  }
   const doSearch = debounce(async () => {
     ctrl?.abort();
     if (q.length < 2) { tabsWrap.hidden = false; render(); return; }
     tabsWrap.hidden = true;
-    if (!navigator.onLine) { results.replaceChildren(h('div', { class: 'err' }, h('b', { text: 'You’re offline' }), h('span', { class: 'note', text: 'Search needs a connection. Your recents, favorites and own foods still work.' }))); return; }
+    const quick = quickResults();
+    const any = quick.local.length + quick.builtIn.length > 0;
+    if (!navigator.onLine) {
+      results.replaceChildren(...quick.nodes, h('div', { class: 'err', style: { marginTop: '14px' } }, h('b', { text: 'You’re offline' }), h('span', { class: 'note', text: 'Packaged foods need a connection. Your foods and the common foods above still work.' })));
+      return;
+    }
     ctrl = new AbortController();
-    results.replaceChildren(h('div', { class: 'loading' }, h('div', { class: 'spinner' }), 'Searching Open Food Facts…'));
+    const pending = h('div', { class: 'loading' }, h('div', { class: 'spinner' }), 'Searching packaged foods…');
+    results.replaceChildren(...quick.nodes, pending);
     try {
-      const local = [...get().foods.custom, ...get().foods.favorites, ...get().foods.recents]
-        .filter((f, i, a) => a.findIndex((x) => x.id === f.id) === i && f.name.toLowerCase().includes(q.toLowerCase()));
-      const found = await searchFoods(q, ctrl.signal);
-      const all = [...local, ...found.filter((f) => !local.some((l) => l.id === f.id))];
-      results.replaceChildren(all.length ? h('div', { class: 'group' }, all.map((f) => foodRow(f, pick)))
-        : emptyState('No matches', 'Try fewer words, scan the barcode, or create the food yourself.'));
+      const found = (await searchFoods(q, ctrl.signal)).filter((f) => !quick.local.some((l) => l.id === f.id));
+      const packaged = section('Packaged foods', found);
+      if (!any && !found.length) { results.replaceChildren(emptyState('No matches', 'Try fewer words, scan the barcode, or create the food yourself.')); return; }
+      pending.replaceWith(...(packaged.length ? packaged : [h('p', { class: 'note', style: { margin: '14px 4px' }, text: 'No packaged foods matched.' })]));
     } catch (e) {
       if (e.name === 'AbortError') return;
-      results.replaceChildren(h('div', { class: 'err' }, h('b', { text: 'Search didn’t work' }), h('span', { class: 'note', text: 'The food database didn’t answer. Try again, or create the food yourself.' })));
+      pending.replaceWith(h('div', { class: 'err', style: { marginTop: '14px' } }, h('b', { text: 'Packaged search didn’t work' }), h('span', { class: 'note', text: 'The food database didn’t answer. Try again, scan the barcode, or create the food yourself.' })));
     }
-  }, 350);
+  }, 300);
   input.addEventListener('input', () => { q = input.value.trim(); doSearch(); });
 
   const tabsWrap = h('div', { style: { margin: '12px 0' } }, tabs);
@@ -157,7 +171,8 @@ export function openFoodDetail(food, { day = dayKey(), meal = mealForNow(), entr
     amountWrap, grid,
     h('div', { style: { margin: '6px 0 12px' } }, seg(MEALS, mealSel, (v) => { mealSel = v; }, 'Meal')),
     editWrap,
-    food.source === 'off' ? h('p', { class: 'note', style: { marginTop: '10px' }, text: 'From Open Food Facts, a crowd-sourced database. Check the label if something looks off.' }) : null);
+    food.source === 'off' ? h('p', { class: 'note', style: { marginTop: '10px' }, text: 'From Open Food Facts, a crowd-sourced database. Check the label if something looks off.' })
+      : food.source === 'db' ? h('p', { class: 'note', style: { marginTop: '10px' }, text: 'Typical values; home recipes vary. Switch to grams or edit the numbers if yours is different.' }) : null);
 
   const sheet = openSheet({
     title: food.name, body,

@@ -14,6 +14,12 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '
 createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   try {
+    // Dev-only: an image that answers late keeps the page's load event (and so a screenshot) waiting.
+    if (url.pathname === '/__delay.gif') {
+      await new Promise((r) => setTimeout(r, Math.min(+url.searchParams.get('ms') || 3000, 15000)));
+      res.writeHead(200, { 'Content-Type': 'image/gif', 'Cache-Control': 'no-store' });
+      res.end(Buffer.from('R0lGODlhAQABAAAAACw=', 'base64')); return;
+    }
     if (url.pathname === '/__seed.js') {
       res.writeHead(200, { 'content-type': 'text/javascript', 'cache-control': 'no-store' });
       return res.end(await readFile(join(here, 'seed.js')));
