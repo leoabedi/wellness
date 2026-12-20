@@ -8,7 +8,7 @@ import { openRoutineSheet, routinesByUse, openCustomExercise } from '../routines
 import { goalForm } from './onboarding.js';
 import { openWeighIn } from './progress.js';
 import { openApiKeySheet, MODELS } from '../food-flow.js';
-import { applyTheme } from '../app.js';
+import { applyTheme, APP_VERSION } from '../app.js';
 
 export function renderMore(root) {
   const s = get();
@@ -33,7 +33,7 @@ export function renderMore(root) {
       row('backup', 'Backup', since == null ? 'Never backed up' : since === 0 ? 'Backed up today' : `Last backup ${since} day${since > 1 ? 's' : ''} ago`, openBackup,
         stale ? h('span', { class: 'tag-pr', text: 'Back up' }) : null)),
     h('div', { class: 'group' }, row('info', 'About', 'Your data, sources', openAbout)),
-    h('p', { class: 'note', style: { textAlign: 'center', marginTop: '8px' }, text: 'Wellness · everything stays on this phone' }));
+    h('p', { class: 'note', style: { textAlign: 'center', marginTop: '8px' }, text: `Wellness · version ${APP_VERSION} · everything stays on this phone` }));
 }
 
 function openGoals() {

@@ -1,6 +1,6 @@
 // Offline shell: network-first for the app's own files (so updates arrive), cache as the offline fallback. Cross-origin requests
 // (Open Food Facts, Anthropic) always go to the network and are never cached here.
-const VERSION = 'wellness-v4';
+const VERSION = 'wellness-v5';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'fonts/archivo-latin.woff2', 'fonts/archivo-latin-ext.woff2',
@@ -21,7 +21,8 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
   e.respondWith(
-    fetch(e.request).then((res) => {
+    // no-cache: always ask GitHub whether the file changed, instead of trusting the browser's 10-minute cache.
+    fetch(new Request(e.request.url, { cache: 'no-cache', credentials: 'same-origin' })).then((res) => {
       if (res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(e.request, copy)); }
       return res;
     }).catch(() => caches.match(e.request, { ignoreSearch: true }).then((hit) => hit || caches.match('index.html'))),
