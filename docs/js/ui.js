@@ -7,7 +7,8 @@ const stack = [];
 export function openSheet({ title, body, foot, full = false, onClose, label }) {
   const scrim = h('div', { class: 'scrim' });
   const bodyEl = h('div', { class: 'sheet-body' });
-  const footEl = foot ? h('div', { class: 'sheet-foot' }) : null;
+  // The footer always exists so setFoot() works on sheets opened without one; it hides while empty.
+  const footEl = h('div', { class: 'sheet-foot', hidden: !foot });
   const closeBtn = h('button', { class: 'x', 'aria-label': 'Close', onClick: () => api.close() }, icon('x', 'sm'));
   const titleEl = h('h2', { text: title || '' });
   const head = h('div', { class: 'sheet-head' }, titleEl, closeBtn);
@@ -21,7 +22,10 @@ export function openSheet({ title, body, foot, full = false, onClose, label }) {
     body: bodyEl,
     setTitle(t) { titleEl.textContent = t; },
     setBody(n) { bodyEl.replaceChildren(typeof n === 'function' ? n(api) : n); },
-    setFoot(n) { if (footEl) footEl.replaceChildren(n); },
+    setFoot(n) {
+      footEl.replaceChildren(n || '');
+      footEl.hidden = !n || (!n.childNodes?.length && !n.textContent);
+    },
     close(result) {
       if (closed) return;
       closed = true;
@@ -38,7 +42,7 @@ export function openSheet({ title, body, foot, full = false, onClose, label }) {
   };
   scrim.addEventListener('click', () => api.close());
   api.setBody(body);
-  if (foot && footEl) footEl.replaceChildren(typeof foot === 'function' ? foot(api) : foot);
+  if (foot) footEl.replaceChildren(typeof foot === 'function' ? foot(api) : foot);
 
   document.body.append(scrim, sheet);
   document.body.style.overflow = 'hidden';

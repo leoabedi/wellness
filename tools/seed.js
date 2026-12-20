@@ -95,8 +95,42 @@
     if (typed) {
       var inp = document.querySelector('.sheet input[type=search]');
       if (inp) { inp.value = typed; inp.dispatchEvent(new Event('input', { bubbles: true })); }
-      var wait = new Image(); wait.src = '/__delay.gif?ms=' + (new URLSearchParams(location.search).get('wait') || 4000);
-      wait.style.display = 'none'; document.body.appendChild(wait);
     }
+    var waitMs = new URLSearchParams(location.search).get('wait') || (typed ? 4000 : 0);
+    if (waitMs) { var wait = new Image(); wait.src = '/__delay.gif?ms=' + waitMs; wait.style.display = 'none'; document.body.appendChild(wait); }
   });
+})();
+// ?mockphoto=1 (dev only): fake a picked photo and a canned Claude reply, so the photo review
+// screen can be tested end to end without a camera or spending API credit.
+(function () {
+  if (!new URLSearchParams(location.search).get('mockphoto')) return;
+  localStorage.setItem('wellness.apikey', 'sk-ant-dev-placeholder-' + 'x'.repeat(60));
+  var reply = { items: [
+    { name: 'Chelow (saffron rice)', grams: 250, confidence: 'high', kcal: 400, protein_g: 7.5, carbs_g: 75, fat_g: 8.8 },
+    { name: 'Kabab koobideh', grams: 200, confidence: 'medium', kcal: 520, protein_g: 36, carbs_g: 4, fat_g: 40 },
+    { name: 'Grilled tomato', grams: 80, confidence: 'low', kcal: 20, protein_g: 0.7, carbs_g: 3.1, fat_g: 0.2 },
+  ], note: 'Butter on the rice is hard to see; adjust if you used a lot.' };
+  var realFetch = window.fetch;
+  window.fetch = function (url, init) {
+    var u = String(url && url.url || url);
+    if (u.indexOf('api.anthropic.com') !== -1) {
+      return new Promise(function (r) { setTimeout(r, 400); }).then(function () {
+        return new Response(JSON.stringify({ id: 'msg_dev', type: 'message', role: 'assistant', model: 'claude-opus-5-5',
+          content: [{ type: 'text', text: JSON.stringify(reply) }], stop_reason: 'end_turn', stop_sequence: null,
+          usage: { input_tokens: 1, output_tokens: 1 } }), { status: 200, headers: { 'Content-Type': 'application/json', 'request-id': 'req_dev' } });
+      });
+    }
+    return realFetch.apply(this, arguments);
+  };
+  var realClick = HTMLInputElement.prototype.click;
+  HTMLInputElement.prototype.click = function () {
+    if (this.type !== 'file') return realClick.apply(this, arguments);
+    var input = this, c = document.createElement('canvas');
+    c.width = 640; c.height = 480;
+    var g = c.getContext('2d'); g.fillStyle = '#d9b26a'; g.fillRect(0, 0, 640, 480); g.fillStyle = '#7a3b1e'; g.fillRect(380, 140, 200, 60);
+    c.toBlob(function (b) {
+      var dt = new DataTransfer(); dt.items.add(new File([b], 'meal.jpg', { type: 'image/jpeg' }));
+      input.files = dt.files; input.dispatchEvent(new Event('change'));
+    }, 'image/jpeg');
+  };
 })();
