@@ -1,0 +1,7 @@
+# Dependencies
+node_modules/
+
+# Local-only design notes (contain personal details)
+PRODUCT.md
+DESIGN.md
+.impeccable/
