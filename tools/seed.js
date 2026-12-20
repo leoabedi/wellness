@@ -72,6 +72,7 @@
   }
   if (sc === 'empty') { state.workouts = []; state.foodLog = {}; state.weights = []; state.routines = []; state.foods.recents = []; state.unseenPRs = []; }
   localStorage.setItem('wellness.v1', JSON.stringify(state));
+  if (new URLSearchParams(location.search).get('fakekey')) localStorage.setItem('wellness.apikey', 'sk-ant-dev-placeholder');
 })();
 // ?click=sel1|sel2 taps elements in order after load (dev screenshots of sheets/states).
 (function () {

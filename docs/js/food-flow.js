@@ -279,11 +279,28 @@ export function startPhoto(opts = {}) {
   if (!getApiKey()) { openApiKeySheet({ then: () => pickPhoto(opts) }); return; }
   pickPhoto(opts);
 }
+// Camera or camera roll. The file input is clicked inside the tap itself, which iOS requires.
 function pickPhoto(opts) {
-  const input = h('input', { type: 'file', accept: 'image/*', capture: 'environment', style: { display: 'none' } });
-  input.addEventListener('change', () => { const f = input.files?.[0]; input.remove(); if (f) reviewPhoto(f, opts); });
-  document.body.append(input);
-  input.click();
+  const choose = (camera) => {
+    const input = h('input', { type: 'file', accept: 'image/*', style: { display: 'none' } });
+    if (camera) input.setAttribute('capture', 'environment');
+    input.addEventListener('change', () => { const f = input.files?.[0]; input.remove(); if (f) reviewPhoto(f, opts); });
+    document.body.append(input);
+    input.click();
+    sheet.close();
+  };
+  const option = (ic, label, sub, camera) => h('button', { class: 'row', type: 'button', onClick: () => choose(camera) },
+    h('span', { style: { color: 'var(--food)', display: 'flex' } }, icon(ic)),
+    h('div', { class: 'main' }, h('div', { class: 't1', text: label }), h('div', { class: 't2', text: sub })),
+    h('span', { class: 'chev' }, icon('chev', 'sm')));
+  const sheet = openSheet({
+    title: 'Log with a photo',
+    body: h('div', {},
+      h('div', { class: 'group' },
+        option('camera', 'Take photo', 'Snap your plate now', true),
+        option('image', 'Choose from library', 'Use a photo from your camera roll', false)),
+      h('p', { class: 'note', style: { marginTop: '12px' }, text: 'Shoot from above with the whole plate in frame. Claude estimates the portions, and you check them before anything is logged.' })),
+  });
 }
 
 export function openApiKeySheet({ then } = {}) {
