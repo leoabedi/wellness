@@ -1,4 +1,4 @@
-export const APP_VERSION = 5;
+export const APP_VERSION = 6;
 import { h } from './util.js';
 import { icon } from './icons.js';
 import { get, subscribe } from './store.js';

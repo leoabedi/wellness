@@ -4,9 +4,41 @@
 import { getApiKey, get } from './store.js';
 
 let AnthropicCtor;
-async function client() {
+async function client(apiKey = getApiKey()) {
   if (!AnthropicCtor) ({ Anthropic: AnthropicCtor } = await import('../vendor/anthropic.js'));
-  return new AnthropicCtor({ apiKey: getApiKey(), dangerouslyAllowBrowser: true, maxRetries: 1, timeout: 90_000 });
+  return new AnthropicCtor({ apiKey, dangerouslyAllowBrowser: true, maxRetries: 1, timeout: 90_000 });
+}
+
+// Pasted keys often carry spaces, line breaks, invisible characters or quotes.
+export function cleanKey(raw) {
+  return String(raw || '').replace(/[\s\u200B-\u200D\u2060\uFEFF"'“”‘’<>]/g, '');
+}
+
+// What's wrong with a key before it's even sent, or null if it looks right.
+export function keyProblem(key) {
+  if (!key) return 'Paste your key first.';
+  if (/[…*•]|\.{2,}/.test(key)) return 'This looks like the shortened preview from the Console’s key list. That preview can’t be used: create a new key and copy it from the window that appears right after you create it.';
+  if (!key.startsWith('sk-ant-')) return 'Anthropic API keys start with “sk-ant-”. Make sure you copied the whole key, not a key name or a different service’s key.';
+  if (key.length < 40) return 'This key looks too short. Copy the whole key; it’s about 100 characters long.';
+  return null;
+}
+
+// Free check: looks up the chosen model with this key. Costs nothing and sends no photo.
+export async function testKey(key, model) {
+  if (!navigator.onLine) throw new PhotoError('offline', 'You’re offline, so the key can’t be checked. Connect and try again.');
+  const c = await client(key);
+  try {
+    await c.models.retrieve(model || 'claude-opus-5-5');
+  } catch (e) {
+    const st = e?.status;
+    const why = e?.error?.error?.message || e?.message || '';
+    if (st === 401) throw new PhotoError('auth', `Anthropic didn’t accept this key (${why || 'invalid key'}). It may have been deleted, disabled, or copied with a piece missing. Create a new key in the Console and paste it here.`);
+    if (st === 403) throw new PhotoError('auth', `This key works but isn’t allowed to use the selected model (${why}). Check the key’s workspace permissions, or pick another model in More → AI photo.`);
+    if (st === 404) throw new PhotoError('auth', 'The key works, but the selected model isn’t available to it. Pick another model in More → AI photo.');
+    if (st === 429) throw new PhotoError('rate', 'Too many requests right now. Wait a minute and try again.');
+    if (st >= 500) throw new PhotoError('server', 'Anthropic’s servers had a problem. Try again shortly.');
+    throw new PhotoError('network', `Couldn’t reach Anthropic to check the key (${why || 'network error'}).`);
+  }
 }
 
 export const MODELS = [
@@ -96,9 +128,10 @@ export async function analyzePhoto(base64, signal) {
   } catch (e) {
     if (signal?.aborted) throw new PhotoError('aborted', 'Cancelled.');
     const st = e?.status;
-    if (st === 401) throw new PhotoError('auth', 'That API key was rejected. Check it in More → AI photo.');
+    if (st === 401) throw new PhotoError('auth', `Anthropic didn’t accept your API key (${e?.error?.error?.message || 'invalid key'}). Update it below.`);
     if (st === 403) throw new PhotoError('auth', 'This API key isn’t allowed to use that model.');
     if (st === 429) throw new PhotoError('rate', 'Too many requests or your spend limit was reached. Try again in a minute, or check your limit in the Anthropic Console.');
+    if (st === 400 && /credit balance/i.test(e?.error?.error?.message || '')) throw new PhotoError('billing', 'Your Anthropic account has no credit. Add credit at console.anthropic.com → Billing (a Claude Pro subscription doesn’t cover the API).');
     if (st === 400) throw new PhotoError('bad', `The request was refused: ${e?.error?.error?.message || e.message}`);
     if (st >= 500) throw new PhotoError('server', 'Anthropic’s servers had a problem. Try again shortly.');
     throw new PhotoError('network', 'Couldn’t reach Anthropic. Check your connection and try again.');

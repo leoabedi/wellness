@@ -6,7 +6,7 @@ import { MEALS, mealForNow, amountNutrition } from './nutrition.js';
 import { searchFoods, foodByBarcode } from './food-api.js';
 import { searchBuiltIn } from './foods-db.js';
 import { startScan } from './scan.js';
-import { prepareImage, analyzePhoto, PhotoError, MODELS } from './photo.js';
+import { prepareImage, analyzePhoto, PhotoError, MODELS, cleanKey, keyProblem, testKey } from './photo.js';
 
 const mealLabel = (id) => MEALS.find((m) => m.id === id)?.label || 'Snacks';
 
@@ -311,19 +311,37 @@ export function openApiKeySheet({ then } = {}) {
       h('input', { class: 'input', type: 'password', autocomplete: 'off', autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false', placeholder: 'sk-ant-…', value: key, onInput: (e) => { key = e.target.value; } })),
     h('div', { class: 'note box' },
       h('b', { text: 'Before you paste a key' }), h('br'),
-      '1. Create one at console.anthropic.com → API keys.', h('br'),
-      '2. Set a monthly spend limit there (for example $10). Anyone with your unlocked phone could find the key, and the limit caps what it can cost.', h('br'),
-      `3. Each photo costs a few cents. Pick a model in More → AI photo.`),
+      '1. Sign in at console.anthropic.com. It’s separate from claude.ai: a Claude Pro plan doesn’t include API use, so add a little credit under Billing (for example $5).', h('br'),
+      '2. Go to API keys → Create key, then tap Copy in the window that appears. That’s the only time the full key is shown; the list afterwards shows a shortened preview that won’t work.', h('br'),
+      '3. Set a monthly spend limit (for example $10). Anyone with your unlocked phone could find the key, and the limit caps what it can cost.', h('br'),
+      `4. Each photo costs a few cents. Pick a model in More → AI photo.`),
     h('p', { class: 'note', text: 'Photos go to Anthropic only when you tap Analyze, and this app doesn’t keep them.' }));
+  const errBox = h('div', { class: 'err', hidden: true, role: 'alert', style: { marginTop: '12px' } });
+  body.append(errBox);
+  const showErr = (msg) => { errBox.replaceChildren(h('b', { text: 'Key not saved' }), h('p', { class: 'note', text: msg })); errBox.hidden = false; errBox.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
   openSheet({
     title: 'Set up photo logging', body,
-    foot: (api) => h('button', { class: 'btn food block', type: 'button', text: 'Save key', onClick: () => {
-      if (!/^sk-ant-/.test(key.trim())) { toast('That doesn’t look like an Anthropic key (it starts with sk-ant-).'); return; }
-      setApiKey(key);
-      api.close();
-      toast('Key saved on this phone');
-      then?.();
-    } }),
+    foot: (api) => {
+      const btn = h('button', { class: 'btn food block', type: 'button', text: 'Check and save key', onClick: async () => {
+        const k = cleanKey(key);
+        const problem = keyProblem(k);
+        if (problem) { showErr(problem); return; }
+        errBox.hidden = true;
+        btn.disabled = true; btn.textContent = 'Checking with Anthropic…';
+        try {
+          await testKey(k, get().settings.model);
+          setApiKey(k);
+          api.close();
+          toast('Key works and is saved on this phone');
+          then?.();
+        } catch (e) {
+          showErr(e.message || 'The key couldn’t be checked. Try again.');
+        } finally {
+          btn.disabled = false; btn.textContent = 'Check and save key';
+        }
+      } });
+      return btn;
+    },
   });
 }
 
@@ -353,7 +371,7 @@ async function reviewPhoto(file, { day = dayKey(), meal = mealForNow(), onLogged
     } catch (e) {
       if (e.kind === 'aborted') return;
       const retry = h('button', { class: 'btn quiet block', style: { marginTop: '10px' }, text: 'Try again', onClick: run });
-      const fix = e.kind === 'auth' || e.kind === 'nokey' ? h('button', { class: 'btn quiet block', style: { marginTop: '8px' }, text: 'Update API key', onClick: () => openApiKeySheet({ then: run }) }) : null;
+      const fix = e.kind === 'auth' || e.kind === 'nokey' || e.kind === 'billing' ? h('button', { class: 'btn quiet block', style: { marginTop: '8px' }, text: 'Update API key', onClick: () => openApiKeySheet({ then: run }) }) : null;
       list.replaceChildren(h('div', { class: 'err' }, h('b', { text: e instanceof PhotoError ? 'Photo analysis didn’t work' : 'Something went wrong' }), h('p', { class: 'note', text: e.message })), retry, fix);
       sheet.setFoot(h('span'));
     }
