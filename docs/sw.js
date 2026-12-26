@@ -1,6 +1,6 @@
 // Offline shell: network-first for the app's own files (so updates arrive), cache as the offline fallback. Cross-origin requests
 // (Open Food Facts, Anthropic) always go to the network and are never cached here.
-const VERSION = 'wellness-v7';
+const VERSION = 'wellness-v8';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'fonts/archivo-latin.woff2', 'fonts/archivo-latin-ext.woff2',
